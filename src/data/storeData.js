@@ -9,7 +9,7 @@ export const initialProducts = [
     rating: 4.9,
     reviews: 120,
     image:
-      "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=700&q=85",
+      "https://images.unsplash.com/photo-1730037028064-2e5ec3dc7bb0?q=80&w=580&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
     description:
       "A powerful iPhone with a brilliant display and pro camera system.",
     featured: true,

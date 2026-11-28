@@ -27,7 +27,7 @@ export default function AdminLogin({ onSubmit, error, onBack }) {
             <input
               type="email"
               name="email"
-              placeholder="admin@techhub.ng"
+              placeholder="johndoe@gmail.com"
               autoComplete="username"
               required
             />

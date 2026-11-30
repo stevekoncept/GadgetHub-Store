@@ -430,7 +430,7 @@ function AppRoutes() {
                 className="nav-link selected"
                 onClick={() => navigate("/")}
               >
-                Home
+                HOME
               </button>
               <button
                 className="nav-link"
@@ -445,7 +445,7 @@ function AppRoutes() {
                   );
                 }}
               >
-                Shop
+                SHOP
               </button>
               {/* <button className="nav-link" onClick={() => navigate("/about")}>
                 About

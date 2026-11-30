@@ -385,14 +385,14 @@ function AppRoutes() {
       document
         .getElementById("products")
         ?.scrollIntoView({ behavior: "smooth" });
-    if (path === "/about")
-      document
-        .querySelector(".benefits")
-        ?.scrollIntoView({ behavior: "smooth" });
-    if (path === "/contact")
-      document
-        .querySelector(".store-footer")
-        ?.scrollIntoView({ behavior: "smooth" });
+    // if (path === "/about")
+    //   document
+    //     .querySelector(".benefits")
+    //     ?.scrollIntoView({ behavior: "smooth" });
+    // if (path === "/contact")
+    //   document
+    //     .querySelector(".store-footer")
+    //     ?.scrollIntoView({ behavior: "smooth" });
   }, [path]);
   return (
     <div className={dark ? "app dark" : "app"}>
@@ -438,12 +438,12 @@ function AppRoutes() {
               >
                 Shop
               </button>
-              <button className="nav-link" onClick={() => navigate("/about")}>
+              {/* <button className="nav-link" onClick={() => navigate("/about")}>
                 About
               </button>
               <button className="nav-link" onClick={() => navigate("/contact")}>
                 Contact
-              </button>
+              </button> */}
             </nav>
             <div className="header-actions">
               <label className="search-box">

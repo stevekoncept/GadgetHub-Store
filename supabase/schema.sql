@@ -26,5 +26,5 @@ create policy "Public can read products"
 -- Only the admin account can add, edit or delete.
 create policy "Admin can write products"
   on products for all
-  using ((auth.jwt() ->> 'email') = 'your-admin@email.com')
-  with check ((auth.jwt() ->> 'email') = 'your-admin@email.com');
+  using ((auth.jwt() ->> 'email') = 'gadgethub@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'gadgethub@gmail.com');

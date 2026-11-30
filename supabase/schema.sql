@@ -39,5 +39,5 @@ create policy "Admin can write products"
   on public.products
   for all
   to authenticated
-  using ((auth.jwt() ->> 'email') = 'gadgethub@gmail.com')
-  with check ((auth.jwt() ->> 'email') = 'gadgethub@gmail.com');
+  using ((auth.jwt() ->> 'email') = 'your-admin@email.com')
+  with check ((auth.jwt() ->> 'email') = 'your-admin@email.com');

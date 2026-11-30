@@ -7,7 +7,7 @@ export default function Logo({ small = false }) {
       <span className="brand-mark">
         <ShoppingBag size={small ? 19 : 23} />
       </span>
-      <span>GagdetHub</span>
+      <span>GadgetHub</span>
     </div>
   );
 }

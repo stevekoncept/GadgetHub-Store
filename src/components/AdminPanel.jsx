@@ -27,7 +27,7 @@ export default function Admin({
   products,
   orders,
   setOrders,
-  setProducts,
+  onStockChange,
   totalRevenue,
   lowStock,
   settings,
@@ -329,32 +329,13 @@ export default function Admin({
                         <td>
                           <div className="stock-stepper">
                             <button
-                              onClick={() =>
-                                setProducts((old) =>
-                                  old.map((x) =>
-                                    x.id === p.id
-                                      ? {
-                                          ...x,
-                                          stock: Math.max(0, x.stock - 1),
-                                        }
-                                      : x,
-                                  ),
-                                )
-                              }
+                              onClick={() => onStockChange(p.id, -1)}
                             >
                               <Minus size={12} />
                             </button>
                             <b>{p.stock}</b>
                             <button
-                              onClick={() =>
-                                setProducts((old) =>
-                                  old.map((x) =>
-                                    x.id === p.id
-                                      ? { ...x, stock: x.stock + 1 }
-                                      : x,
-                                  ),
-                                )
-                              }
+                              onClick={() => onStockChange(p.id, 1)}
                             >
                               <Plus size={12} />
                             </button>

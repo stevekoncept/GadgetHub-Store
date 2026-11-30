@@ -185,7 +185,17 @@ export const seedOrders = [
 export const readStore = (key, fallback) => {
   try {
     const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) : fallback;
+    if (!value) return fallback;
+    const parsed = JSON.parse(value);
+    if (Array.isArray(fallback))
+      return Array.isArray(parsed) ? parsed : fallback;
+    if (typeof fallback === "object" && fallback !== null)
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? { ...fallback, ...parsed }
+        : fallback;
+    if (typeof fallback === "boolean")
+      return typeof parsed === "boolean" ? parsed : fallback;
+    return parsed;
   } catch {
     return fallback;
   }

@@ -20,8 +20,9 @@ export default function ProductCard({ product, onAdd, onWish, wished }) {
           src={product.image}
           alt={product.name}
           onError={(e) => {
+            e.currentTarget.onerror = null;
             e.currentTarget.src =
-              "https://placehold.co/600x500/f1f4ff/1c2a45?text=TechHub+Gadget";
+              "https://placehold.co/600x500/f1f4ff/1c2a45?text=GadgetHub+Gadget";
           }}
         />
       </div>

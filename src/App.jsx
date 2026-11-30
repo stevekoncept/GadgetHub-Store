@@ -11,7 +11,8 @@ import AdminLogin from "./components/AdminLogin";
 import AdminPanel from "./components/AdminPanel";
 import ProductForm from "./components/ProductForm";
 import { money } from "./utils/formatters";
-import { initialProducts, seedOrders, readStore } from "./data/storeData";
+import { seedOrders, readStore, initialProducts } from "./data/storeData";
+import { supabase } from "./supabaseClient";
 import {
   Activity,
   ArrowDown,
@@ -77,9 +78,7 @@ function AppRoutes() {
     settings: "Settings",
   };
   const activeAdminTab = routeToTab[adminRoute] || "Dashboard";
-  const [products, setProducts] = useState(() =>
-    readStore("techhub_products", initialProducts),
-  );
+  const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState(() =>
     readStore("techhub_orders", seedOrders),
   );
@@ -98,15 +97,11 @@ function AppRoutes() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [settings, setSettings] = useState(() =>
     readStore("techhub_settings", {
-      storeName: "TechHub",
-      email: "hello@techhub.ng",
+      storeName: "GadgetHub",
+      email: "hello@gadgethub.ng",
       phone: "+234 800 000 0000",
       delivery: 5000,
     }),
-  );
-  useEffect(
-    () => localStorage.setItem("techhub_products", JSON.stringify(products)),
-    [products],
   );
   useEffect(
     () => localStorage.setItem("techhub_orders", JSON.stringify(orders)),
@@ -124,6 +119,32 @@ function AppRoutes() {
     () => localStorage.setItem("techhub_settings", JSON.stringify(settings)),
     [settings],
   );
+  async function loadProducts() {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .order("id", { ascending: false });
+    if (error) {
+      setProducts(initialProducts);
+      setNotice(
+        "Could not connect to the store database. Showing local products.",
+      );
+      return;
+    }
+    setProducts(data?.length ? data : initialProducts);
+  }
+  useEffect(() => {
+    loadProducts();
+  }, []);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setAdminAuthenticated(Boolean(data.session));
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAdminAuthenticated(Boolean(session));
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 2600);
@@ -151,12 +172,17 @@ function AppRoutes() {
     return p;
   }, [products, category, query, sort]);
   const cartCount = cart.reduce((n, x) => n + x.qty, 0),
-    cartTotal = cart.reduce((n, x) => n + x.price * x.qty, 0);
+    cartTotal = cart.reduce((n, x) => n + x.price * x.qty, 0),
+    checkoutTotal = cartTotal + Number(settings.delivery || 0);
   const totalRevenue = orders
     .filter((o) => o.status === "Delivered")
     .reduce((n, o) => n + o.total, 0);
   const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
   function addToCart(p) {
+    if (!p || p.stock <= 0) {
+      setNotice("This product is currently out of stock");
+      return;
+    }
     setCart((old) => {
       const found = old.find((x) => x.id === p.id);
       if (found)
@@ -169,20 +195,14 @@ function AppRoutes() {
   }
   function changeQty(id, delta) {
     setCart((old) =>
-      old.map((x) =>
-        x.id === id
-          ? {
-              ...x,
-              qty: Math.max(
-                1,
-                Math.min(
-                  x.qty + delta,
-                  products.find((p) => p.id === id)?.stock || 1,
-                ),
-              ),
-            }
-          : x,
-      ),
+      old.flatMap((x) => {
+        if (x.id !== id) return [x];
+        const stock = products.find((p) => p.id === id)?.stock || 0;
+        if (stock <= 0) return [];
+        const qty = Math.max(1, Math.min(x.qty + delta, stock));
+        if (qty === 0) return [];
+        return [{ ...x, qty }];
+      }),
     );
   }
   function toggleWish(id) {
@@ -190,33 +210,78 @@ function AppRoutes() {
       old.includes(id) ? old.filter((x) => x !== id) : [...old, id],
     );
   }
-  function saveProduct(form) {
-    const item = {
-      ...form,
-      id: productModal?.id || Date.now(),
+  async function saveProduct(form) {
+    const payload = {
+      name: form.name,
+      category: form.category,
+      brand: form.brand,
       price: Number(form.price),
       stock: Number(form.stock),
       rating: Number(form.rating || 4.8),
       reviews: Number(form.reviews || 0),
+      image: form.image,
+      description: form.description,
       featured: Boolean(form.featured),
     };
+    const editing = Boolean(productModal?.id);
+    const request = editing
+      ? supabase.from("products").update(payload).eq("id", productModal.id)
+      : supabase.from("products").insert(payload);
+    const { data, error } = await request.select().single();
+    if (error) {
+      setNotice(`Could not save product: ${error.message}`);
+      return;
+    }
     setProducts((old) =>
-      productModal?.id
-        ? old.map((p) => (p.id === item.id ? item : p))
-        : [item, ...old],
+      editing ? old.map((p) => (p.id === data.id ? data : p)) : [data, ...old],
     );
     setProductModal(null);
-    setNotice(productModal?.id ? "Product updated" : "Product added");
+    setNotice(editing ? "Product updated" : "Product added");
   }
-  function deleteProduct(id) {
+  async function deleteProduct(id) {
     if (!window.confirm("Delete this product?")) return;
+    const { data, error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", id)
+      .select();
+    if (error || !data?.length) {
+      setNotice("Could not delete product. Are you signed in as admin?");
+      return;
+    }
     setProducts((old) => old.filter((p) => p.id !== id));
     setNotice("Product deleted");
   }
+  async function changeStock(id, delta) {
+    const current = products.find((p) => p.id === id);
+    if (!current) return;
+    const stock = Math.max(0, current.stock + delta);
+    const { data, error } = await supabase
+      .from("products")
+      .update({ stock })
+      .eq("id", id)
+      .select()
+      .single();
+    if (error) {
+      setNotice("Could not update stock. Are you signed in as admin?");
+      return;
+    }
+    setProducts((old) => old.map((p) => (p.id === id ? data : p)));
+  }
   function placeOrder(e) {
     e.preventDefault();
+    if (!cart.length) {
+      setNotice("Your cart is empty");
+      setCheckoutOpen(false);
+      return;
+    }
     const fd = new FormData(e.currentTarget);
     const address = String(fd.get("address") || "").trim();
+    if (!address) {
+      setNotice("Please enter a delivery address");
+      return;
+    }
+    const deliveryFee = Number(settings.delivery || 0);
     const items = cart.map((x) => ({
       name: x.name,
       qty: x.qty,
@@ -224,12 +289,12 @@ function AppRoutes() {
     }));
     const order = {
       id: `TH-${Math.floor(1000 + Math.random() * 9000)}`,
-      customer: fd.get("name") || "WhatsApp customer",
-      email: fd.get("email") || "",
-      phone: fd.get("phone") || "",
+      customer: "WhatsApp customer",
+      email: "",
+      phone: "",
       address,
       items,
-      total: cartTotal + Number(settings.delivery),
+      total: cartTotal + deliveryFee,
       status: "Pending",
       date: new Date().toISOString().slice(0, 10),
     };
@@ -248,14 +313,13 @@ function AppRoutes() {
       )
       .join("\n");
     const message = [
-      "I would like to place an order for ",
+      "I would like to place an order:",
       "",
       itemList,
       "",
-      // `Subtotal: ${money(cartTotal)}`,
-      // `Address: ${money(settings.delivery)}`,
-      // `Total: ${money(cartTotal + Number(settings.delivery))}`,
-      `Total: ${money(cartTotal)}`,
+      `Subtotal: ${money(cartTotal)}`,
+      `Delivery: ${money(deliveryFee)}`,
+      `Total: ${money(cartTotal + deliveryFee)}`,
       "",
       `Delivery address: ${address}`,
       "Send your account number",
@@ -266,16 +330,17 @@ function AppRoutes() {
     setCartOpen(false);
     setNotice(`Order ${order.id} created — redirecting to WhatsApp`);
 
-    // let phoneNumber = "08088361837";
-    let phoneNumber = "08088222222";
-
-    setTimeout(() => {
-      window.open(
-        `https://wa.me/+234${phoneNumber}?text=${encodeURIComponent(message)}`,
-        "_blank",
-        "noopener,noreferrer",
-      );
-    }, 2000);
+    const phoneNumber = "08088222222".replace(/\D/g, "");
+    const internationalNumber = phoneNumber.startsWith("234")
+      ? phoneNumber
+      : phoneNumber.startsWith("0")
+        ? `234${phoneNumber.slice(1)}`
+        : phoneNumber;
+    window.open(
+      `https://wa.me/${internationalNumber}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
   }
 
   const adminLinks = [
@@ -285,22 +350,23 @@ function AppRoutes() {
     ["Analytics", BarChart3],
     ["Settings", Settings],
   ];
-  function handleAdminLogin(e) {
+  async function handleAdminLogin(e) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const email = String(fd.get("email") || "")
-      .trim()
-      .toLowerCase();
-    const password = String(fd.get("password") || "");
-    if (email === "admin@techhub.ng" && password === "TechHub123!") {
-      setAdminAuthenticated(true);
-      setAdminLoginError("");
-      navigate("/admin/dashboard");
-    } else {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: String(fd.get("email") || "").trim(),
+      password: String(fd.get("password") || ""),
+    });
+    if (error) {
       setAdminLoginError("Incorrect email or password. Please try again.");
+      return;
     }
+    setAdminAuthenticated(true);
+    setAdminLoginError("");
+    navigate("/admin/dashboard");
   }
-  function handleAdminLogout() {
+  async function handleAdminLogout() {
+    await supabase.auth.signOut();
     setAdminAuthenticated(false);
     setAdminLoginError("");
     navigate("/");
@@ -664,17 +730,17 @@ function AppRoutes() {
                       ))}
                     </div>
                     <div className="cart-summary">
-                      {/* <div>
+                      <div>
                         <span>Subtotal</span>
                         <b>{money(cartTotal)}</b>
                       </div>
                       <div>
                         <span>Delivery</span>
                         <b>{money(settings.delivery)}</b>
-                      </div> */}
+                      </div>
                       <div className="cart-grand">
                         <span>Total</span>
-                        <b>{money(cartTotal)}</b>
+                        <b>{money(checkoutTotal)}</b>
                       </div>
                       <button
                         className="btn btn-primary full"
@@ -735,7 +801,7 @@ function AppRoutes() {
                 </label>
                 <div className="checkout-total">
                   <span>Order total</span>
-                  <b>{money(cartTotal)}</b>
+                  <b>{money(checkoutTotal)}</b>
                 </div>
                 <button className="btn btn-primary full">
                   Checkout On Whatsapp <ArrowRight size={16} />
@@ -759,7 +825,7 @@ function AppRoutes() {
           products={products}
           orders={orders}
           setOrders={setOrders}
-          setProducts={setProducts}
+          onStockChange={changeStock}
           totalRevenue={totalRevenue}
           lowStock={lowStock}
           settings={settings}

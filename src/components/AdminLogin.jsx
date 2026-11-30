@@ -19,7 +19,7 @@ export default function AdminLogin({ onSubmit, error, onBack }) {
         </div>
         <h1>Welcome back</h1>
         <p className="login-subtitle">
-          Sign in to manage your GagdetHub store.
+          Sign in to manage your GadgetHub store.
         </p>
         <form onSubmit={onSubmit} className="login-form">
           <label>
@@ -64,14 +64,9 @@ export default function AdminLogin({ onSubmit, error, onBack }) {
           <ShieldCheck size={15} />
           <span>Restricted area · Authorized administrators only</span>
         </div>
-        {/* <div className="demo-credentials">
-          <b>Demo login</b>
-          <span>Email: admin@techhub.ng</span>
-          <span>Password: TechHub123!</span>
-        </div> */}
       </section>
       <div className="login-footer">
-        © 2026 GagdetHub. Store management portal.
+        © 2026 GadgetHub. Store management portal.
       </div>
     </main>
   );

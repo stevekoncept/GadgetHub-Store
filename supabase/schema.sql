@@ -1,5 +1,6 @@
 -- Run this in Supabase -> SQL Editor.
--- Replace your-admin@email.com with the admin user you created in Authentication -> Users.
+-- The admin policy below uses the gadgethub@gmail.com account.
+-- Create that account in Authentication -> Users before using admin features.
 
 create table if not exists products (
   id bigint generated always as identity primary key,
@@ -16,15 +17,27 @@ create table if not exists products (
   created_at timestamptz default now()
 );
 
-alter table products enable row level security;
+alter table public.products enable row level security;
 
--- Anyone can view the store.
+-- Required API role grants. RLS alone does not grant table access.
+grant usage on schema public to anon, authenticated;
+grant select on table public.products to anon, authenticated;
+grant insert, update, delete on table public.products to authenticated;
+grant usage, select on sequence public.products_id_seq to authenticated;
+
+-- Recreate policies cleanly so rerunning this script is safe.
+drop policy if exists "Public can read products" on public.products;
+drop policy if exists "Admin can write products" on public.products;
+
 create policy "Public can read products"
-  on products for select
+  on public.products
+  for select
+  to anon, authenticated
   using (true);
 
--- Only the admin account can add, edit or delete.
 create policy "Admin can write products"
-  on products for all
+  on public.products
+  for all
+  to authenticated
   using ((auth.jwt() ->> 'email') = 'gadgethub@gmail.com')
   with check ((auth.jwt() ->> 'email') = 'gadgethub@gmail.com');

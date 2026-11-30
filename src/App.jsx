@@ -120,18 +120,27 @@ function AppRoutes() {
     [settings],
   );
   async function loadProducts() {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("id", { ascending: false });
-    if (error) {
+    try {
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .order("id", { ascending: false });
+      if (error) {
+        console.error("Supabase product load failed:", error);
+        setProducts(initialProducts);
+        setNotice(
+          "Could not connect to the store database. Showing local products.",
+        );
+        return;
+      }
+      setProducts(data?.length ? data : initialProducts);
+    } catch (error) {
+      console.error("Supabase request could not be completed:", error);
       setProducts(initialProducts);
       setNotice(
         "Could not connect to the store database. Showing local products.",
       );
-      return;
     }
-    setProducts(data?.length ? data : initialProducts);
   }
   useEffect(() => {
     loadProducts();
@@ -330,7 +339,7 @@ function AppRoutes() {
     setCartOpen(false);
     setNotice(`Order ${order.id} created — redirecting to WhatsApp`);
 
-    const phoneNumber = "08088222222".replace(/\D/g, "");
+    const phoneNumber = "08022222222".replace(/\D/g, "");
     const internationalNumber = phoneNumber.startsWith("234")
       ? phoneNumber
       : phoneNumber.startsWith("0")
